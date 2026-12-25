@@ -1,0 +1,49 @@
+name: Build Windows Standalone GUI EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (Static Standalone GUI EXE)
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DGRAPHBOARD_STATIC_RUNTIME=ON
+
+      - name: Build Release
+        run: cmake --build build --config Release
+
+      - name: Run unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Smoke test demo mode
+        run: |
+          .\build\Release\graphboard.exe --demo
+          ls demo_graphboard.*
+
+      - name: Upload graphboard.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: graphboard-windows-x64-exe
+          path: build/Release/graphboard.exe
+
+      - name: Auto Publish Latest Release (No Tag Needed)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: GraphBoard Windows GUI (Latest)
+          body: "自动构建于每次 push 的独立单文件 Windows GUI 可执行程序（支持 2/3/4 栏可拖拽缩放、力导向关系图、白板编辑与优雅停机）。下载 graphboard.exe 直接双击运行。"
+          files: build/Release/graphboard.exe
+          make_latest: "true"
